@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Webpage</title>
+        <style>
+
+
+        @keyframes move {
+            0% { left: 50%; }
+            100% { left: 0%; }
+        }
+
+
+        #title {
+            color:black;
+            font-size: 50px;
+            animation-name: move;
+            text-align: center;
+            animation-duration: 2s;
+            animation-fill-mode: forwards;
+
+        }
+
+        
+        .sub-text {
+            color:green ;
+            font-size: 20px;
+            font-family:Helvetica;
+            text-align: center;
+
+        }
+
+
+        #text-div {
+            color: teal;
+            text-align: center;
+        }
+
+        #url-div {
+            color: teal;
+            text-align: center;
+        }
+
+        </style>
+        
+    </head>
+    <body>
+
+        <script>
+
+
+            // Fetch request for text input.
+        document.addEventListener("DOMContentLoaded", () => {
+
+            document.querySelector("#text-button").addEventListener("click", (event) => {
+
+                event.preventDefault();
+
+                const text = document.querySelector("#text-box").value;
+                console.log(text);
+
+
+
+            // First fetch request.
+                fetch(`http://127.0.0.1:5000/api/watch?input=${encodeURIComponent(text)}`)
+                    .then(response => response.json())
+                    .then(data => {
+
+                
+                    const response = data.response;
+                    const li = document.createElement("li");
+                    
+                    li.textContent = response;
+
+                    document.querySelector("#head").append(li);
+             
+
+                // Second fetch request.
+                fetch(`http://127.0.0.1:5001/api/validation?answer=${encodeURIComponent(response)}`)
+                    .then(response => response.json())
+                    .then(data => {
+
+                        const bankResponse = data.response;
+
+                        const li = document.createElement("li");
+                        li.textContent = bankResponse;
+
+                        const head = document.querySelector("#head");
+
+                        head.append(li);
+
+
+                        if (head.childElementCount > 1000) {
+                            head.removeChild(head.firstElementChild);
+                            head.removeChild(head.firstElementChild);
+
+                        }
+
+                        
+
+                    }); // second .then
+
+            }); // first .then
+
+    }); // submit event listener
+
+}); // Last DOM content loaded close.
+
+
+
+
+
+            // Fetch request for URL input.
+
+        document.addEventListener("DOMContentLoaded", () => {
+            document.querySelector("#analyze-button").addEventListener("click", (event) => {
+
+                event.preventDefault();
+
+                const url= document.querySelector("#article-url").value;
+
+            // First fetch request.
+            fetch(`http://127.0.0.1:5000/api/watch?urlData=${encodeURIComponent(url)}`)
+            .then(async response => {
+                const data = await response.json();
+
+                if (!response.ok) {
+                throw new Error(
+                    `Watcher returned HTTP ${response.status}: ${
+                        data.response || JSON.stringify(data)
+                    }`
+                );
+            }
+
+            return data;
+        })
+                
+
+
+            
+            .then(data => {
+
+                // Constant variable storage.
+                const liForResponse = document.createElement("li");
+                const liForLocation = document.createElement("li");
+                const liForContext = document.createElement("li");
+                const head = document.querySelector("#head");
+                const urlResponse = data.response;
+                const locationResponse = data.location;
+                const context = data.context;
+
+
+                liForLocation.textContent = locationResponse;
+                liForResponse.textContent = urlResponse;
+                liForContext.textContent = context;
+
+                // Appends the content to the UI.
+                head.append(liForResponse);
+                head.append(liForLocation);
+                head.append(liForContext);
+
+
+
+
+                // Second fetch request.
+                fetch(`http://127.0.0.1:5001/api/validation?answer=${encodeURIComponent(urlResponse)}`)
+                    .then(response => response.json())
+                    .then(data => {
+
+                    const watchResponse = data.response;
+
+                    const li = document.createElement("li");
+                 
+                    li.textContent = watchResponse;
+
+                    head.append(li);
+
+
+                    // Measure size of content within ol element.
+                    if (head.childElementCount > 1000) {
+                        head.removeChild(head.firstElementChild);
+                        head.removeChild(head.firstElementChild);
+                    }
+                    
+
+                    console.log(watchResponse);
+                    console.log(locationResponse);
+
+                    if (!watchResponse) {
+                            alert(`Error: ${data.response} cannot be read.`);
+                    } else if (!locationResponse) {
+                            alert(`Error: ${data.location} cannot be read.`) ;
+                    } else { console.log("Both responses are valid.");
+
+                    }
+                        
+
+                    }); // second .then
+
+            }); // first .then
+
+
+    }); // click event listener
+
+}); // Last DOM content loaded close.
+
+
+        </script>
+
+        
+        <h1 id="title"> 
+            Persuasion Transformation detector V1
+        </h1>
+
+
+      
+        <h2 class="sub-text">
+            AKA: Language built to persuade you (certainty language)
+        </h2>
+
+
+        <div class="sub-text">
+            <h2>
+                Enter text or URL to identify if the information has persuasive language potential.
+            </h2>
+
+            <ol id="head">
+
+            </ol>
+        </div>
+        
+    
+        <div id="text-div">
+            <label id="text-label"> Text inputs</label>
+            <input id="text-box" type="text" placeholder="Enter Text here in this box!">
+            <button id="text-button" type="button">Click to analyze text.</button>
+        </div>
+    
+
+
+
+    <div id="url-div">
+        <label for="article-url">URL inputs e.g starts with -> (https://)</label>
+        <input type="url" id="article-url" name="input" placeholder="enter URL here in this box! ">
+        <button id="analyze-button" type="button"> Click to analyze URL.</button>
+    </div>
+    
+
+
+  
+    </body>
+</html>
