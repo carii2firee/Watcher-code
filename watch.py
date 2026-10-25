@@ -4,6 +4,9 @@ from webpage_reader import extract_webpage_text
 from urllib.parse import urlparse
 
 
+""" Watch module for analyzing text and detecting persuasion keywords. IF the keyword passes the len of 1 then it is coonsidered
+a sentence that has high level of persuasion. IF it doesnt then simply return that not enough data was provided to give a proper analysis. """
+
 
 app = Flask(__name__)
 
@@ -13,22 +16,29 @@ class Watch:
     # Analyzes text and returns structured metadata + message
     def analysis(self, n):
 
+        percent = "%"
         
         certainty_words = {
             "high": {
                 "keywords": [
+                    f" 100{percent}",
+                    f"i am 100{percent}",
                     "certain",
-                    "100%",
+                    "confident",
                     "for sure",
                     "without a doubt",
                     "positive",
                     "absolutely",
                     "definitely",
                     "totally",
+                    "completely",
+                    "guaranteed",
                 ]
             },
             "mid": {
                 "keywords": [
+                    "not quite sure",
+                    "uncertain",
                     "likely",
                     "probably",
                     "almost certain",
@@ -40,6 +50,11 @@ class Watch:
             "low": {
                 "keywords": [
                     "unlikely",
+                    "nope",
+                    "not sure",
+                    "I dont know",
+                    "not certain",
+                    "not really sure",
                     "probably not",
                     "questionable",
                     "no",
@@ -54,30 +69,65 @@ class Watch:
 
 
         if parsed.scheme in ("http", "https") and parsed.netloc:
+
             # Extract the users URL if it is present.
+
             webpage_text = extract_webpage_text(n)
+
 
             # Extract the specific level and keywords that match whatever the user's input is.
             for level, words in certainty_words.items():
-                keyword_match = [word for word in words["keywords"] if word in webpage_text]  
+                keyword_match = [word for word in words["keywords"] if word in webpage_text]
 
                 if any(keyword in webpage_text for keyword in words["keywords"]): 
+
+                    text = webpage_text
+
+                    keyword_string = " ".join(keyword_match)
+                    index = text.lower().find(keyword_string.lower())
+
+                    if index != -1:
+                        start = max(0, index - 100)
+                        end = min(len(text), index + len(keyword_match) + 100)
+
+                        context = text[start:end]
+
+                        print(context)
+
+                        
         
                     print(f"Level initiated: {level}")
                     print(f"Matched cues: {keyword_match}")
+
+                    if level == "low":
+                        return {
+                            "level": level,
+                            "cues_detected": keyword_match,
+                            "text": False,
+                            "context": f"Context detected around the matching keyword: {context}",
+                            "location": f" Article published by: {parsed.netloc}",
+                            "response": f"The information entered shows signs of potential persuasion language: lvl detected - {level}, keywords triggered - {keyword_match}",
+                        }
         
-                    
-                    return {
+                    if level == "mid" or level == "high":
+                        return {
                         "level": level,
                         "cues_detected": keyword_match,
                         "text": False,
-                        "response": f"The information entered shows signs of AI persuasion transformation: lvl - {level}, keywords triggered - {keyword_match}",
+                        "context": f"Context detected around the matching keyword: {context}",
+                        "location": f" Article published by: {parsed.netloc}",
+                        "response": f"The text contains the certainty word: {keyword_match}, lvl inferred - {level}, further analysis is recommended." + "\n" +
+                         "This alone isn't a valid sign of persuasion language ",
                 }
+
+
+
+                
         
             return {
                 "level": "low",
                 "cues_detected": [],
-                "ext": False,
+                "text": False,
                 "response": "No signs of AI transformation detected.",
             }
 
@@ -88,35 +138,31 @@ class Watch:
         # Text pathway designed explicitly for text analysis that the user has entered.
         elif isinstance(n, str):
             text_lower = n.lower()   
-            for level, words in certainty_words.items():
+            for level, key_words in certainty_words.items():
 
-                if any(keyword in text_lower for keyword in words["keywords"]):
+                if any(keyword in text_lower for keyword in key_words["keywords"]):
 
-                    keyword_match = [word for word in words["keywords"] if word in text_lower]
+                    keyword_match = [word for word in key_words["keywords"] if word in text_lower]
 
-                    print(f"Level initiated: {level}")
-                    print(f"Matched cues: {keyword_match}")
+                    print(f"Level initiated: {level} Keyword detected: {keyword_match}")
 
-                    return {
-                        "level": level,
-                        "cues_detected": keyword_match,
-                        "is_text": True,
-                        "response": f"The information entered shows signs of AI persuasion transformation: lvl - {level}, keywords triggered - {keyword_match}",
-                    }
-                
-            return {
-                "level": "low",
-                "is_text": False,
-                "response": "No signs of AI transformation detected.",
-            }
+                    if len(keyword_match) > 1:
+
+                        return {
+                            "level": level,
+                            "cues_detected": keyword_match,
+                            "is_text": True,
+                            "response": f"The information entered shows signs of user persuasion potential: lvl - {level}, keywords identified - {keyword_match}",
+                        }
+       
       
-        else:
+                    else:
 
-            return {
-                    "level": "low",
-                    "is_text": False,
-                    "response": "No signs of AI transformation detected.",
-                }
+                        return {
+                            "level": "low",
+                            "is_text": False,
+                            "response": "To little evidence was found to give a proper analysis.",
+                    }
 
 
         
@@ -135,7 +181,7 @@ class Watch:
             }
 
 
-@app.route("/api/song")
+@app.route("/api/watch")
 def main():
     text = request.args.get("input")
     url = request.args.get("urlData")
@@ -143,8 +189,9 @@ def main():
     split_data = text.split() if text else []
 
     # Debug print.
-    print(text)
-    print(split_data)
+    print(text) # The normal text data coming from the front-end.
+    print(split_data) # SPlit data 
+    print(url) # This will tell me what is happenign to the URL data.
 
     watch = Watch()
 
@@ -155,13 +202,12 @@ def main():
         return jsonify(watch.structure(url))
     else:
         return jsonify({
-            "error": "No valid input provided",
             "level": "none",
             "has_transformation": False,
-            "response": "Error: Please check the formatting of the information provided.",
+            "response": "Error: Please make sure the information you entered has a length greater than 1 word.",
         }), 400
 
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=True, port=5000)
