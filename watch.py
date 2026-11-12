@@ -22,7 +22,6 @@ class Watch:
             "high": {
                 "keywords": [
                     f" 100{percent}",
-                    f"i am 100{percent}",
                     "certain",
                     "confident",
                     "for sure",
@@ -65,13 +64,12 @@ class Watch:
 
 
         ''' Pathway designed explcitely for URL analysis based on the URL that the client entered.'''
-        parsed = urlparse(n.strip())
+        parsed_url = urlparse(n.strip())
 
-
-        if parsed.scheme in ("http", "https") and parsed.netloc:
+        '''First look through data -> n for any url netloc/schemes before text. '''
+        if parsed_url.scheme in ("http", "https") and parsed_url.netloc:
 
             # Extract the users URL if it is present.
-
             webpage_text = extract_webpage_text(n)
 
 
@@ -79,45 +77,52 @@ class Watch:
             for level, words in certainty_words.items():
                 keyword_match = [word for word in words["keywords"] if word in webpage_text]
 
+                text = webpage_text
+                
+                keyword_string = " ".join(keyword_match)
+                index_num = text.lower().find(keyword_string.lower()) # Return the Index number where the keyword is found e.g (index 50)
+
+
+                # Find the index of the words and return the 100 words surrounding it.
+                if index_num != -1:
+                    # Find the max value from 0 then subtract 100 from it.
+                    start = max(0, index_num - 100)
+                    # Find the min value from the text length to the index value plus 100
+                    end = min(len(text), index_num + len(keyword_match) + 100)
+                    # slice in between these two values to grab the specific context/ keyword for the user.
+
+                    context = text[start:end]
+                    print(f"Context logged: -> {context}")
+
                 if any(keyword in webpage_text for keyword in words["keywords"]): 
 
-                    text = webpage_text
+                    print(f"Keyword level triggered: {level}")
+                    print(f"Matching keywords found within level {level}: -> {keyword_match}")
 
-                    keyword_string = " ".join(keyword_match)
-                    index = text.lower().find(keyword_string.lower())
 
-                    if index != -1:
-                        start = max(0, index - 100)
-                        end = min(len(text), index + len(keyword_match) + 100)
-
-                        context = text[start:end]
-
-                        print(context)
-
-                        
-        
-                    print(f"Level initiated: {level}")
-                    print(f"Matched cues: {keyword_match}")
-
+                    # If the level is low then return a json payload to the user with the context of the keyword and the location of the article.
                     if level == "low":
                         return {
+                            "url_detected": parsed_url,
                             "level": level,
-                            "cues_detected": keyword_match,
-                            "text": False,
-                            "context": f"Context detected around the matching keyword: {context}",
-                            "location": f" Article published by: {parsed.netloc}",
-                            "response": f"The information entered shows signs of potential persuasion language: lvl detected - {level}, keywords triggered - {keyword_match}",
+                            "keywords_detected": keyword_match,
+                            "status": "Analysis Completed.",
+                            "context": f"Context detected around keywords: {keyword_match}: -> {context}",
+                            "location": f" Article published by: {parsed_url.netloc}",
+                            "response": f"The information entered shows signs of potential certainty language: lvl detected - {level}, keywords triggered - {keyword_match}",
                         }
-        
+                    
+                    # IF the level is mid or high then return a the same json payload to the user to extract the main contents from it.
                     if level == "mid" or level == "high":
                         return {
+                        "url_detected": parsed_url,
                         "level": level,
-                        "cues_detected": keyword_match,
-                        "text": False,
-                        "context": f"Context detected around the matching keyword: {context}",
-                        "location": f" Article published by: {parsed.netloc}",
+                        "keywords": keyword_match,
+                        "status": "Analysis Completed",
+                        "context": f"Context detected around keywords: {keyword_match}: -> {context}",
+                        "location": f" Article published by: {parsed_url.netloc}",                                                                 # New line addition.
                         "response": f"The text contains the certainty word: {keyword_match}, lvl inferred - {level}, further analysis is recommended." + "\n" +
-                         "This alone isn't a valid sign of persuasion language ",
+                         "This alone isn't a valid sign of certainty language ",
                 }
 
 
@@ -126,7 +131,7 @@ class Watch:
         
             return {
                 "level": "low",
-                "cues_detected": [],
+                "keywords": [],
                 "text": False,
                 "response": "No signs of AI transformation detected.",
             }
@@ -135,14 +140,15 @@ class Watch:
 
         
 
-        # Text pathway designed explicitly for text analysis that the user has entered.
+
+        # If no URL go down the text pathway while making sure n's data type is a str.
         elif isinstance(n, str):
             text_lower = n.lower()   
             for level, key_words in certainty_words.items():
 
                 if any(keyword in text_lower for keyword in key_words["keywords"]):
 
-                    keyword_match = [word for word in key_words["keywords"] if word in text_lower]
+                    keyword_match = [word for word in key_words["keywords"] if word in text_lower ]
 
                     print(f"Level initiated: {level} Keyword detected: {keyword_match}")
 
@@ -150,7 +156,7 @@ class Watch:
 
                         return {
                             "level": level,
-                            "cues_detected": keyword_match,
+                            "keywords": keyword_match,
                             "is_text": True,
                             "response": f"The information entered shows signs of user persuasion potential: lvl - {level}, keywords identified - {keyword_match}",
                         }
@@ -169,16 +175,17 @@ class Watch:
 
     # Main function that routes the user to a specific analysis
     def structure(self, n):
-    
-        if isinstance(n, str):
-            return self.analysis(n)
-        else:
+        #  Small architectural decision made to always start with the wrong data type before moving into returning the right data type.
+        if not n or not isinstance(n, str) or not n.strip():
             return {
                 "error": "No input string provided",
                 "level": "none",
                 "has_transformation": False,
                 "response": "Error: Empty text payload",
             }
+    
+        return self.analysis(n)
+    
 
 
 @app.route("/api/watch")
