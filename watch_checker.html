@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Webpage</title>
+        <style>
+
+
+            /* Default styling (Dark Screen) */
+        body {
+            background-color: white;
+            color: white;
+            transition: background-color 0.3s ease; /* Smooth fade effect */
+        }
+
+
+        #button-toggle {
+            /* Allign the button that the user clicks on tothe center of the webpage. */
+            text-align: center;
+            padding: auto;
+            margin: auto;
+        }
+
+        .analyze-button {
+            display: block;
+            margin: 20px auto;
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        #title{
+            color:lightgreen;
+            font-size: 50px;
+            animation-name: move;
+            text-align: center;
+            animation-duration: 2s;
+            animation-fill-mode: forwards;
+
+        }
+
+        
+        .sub-text {
+            color:green ;
+            font-size: 20px;
+            font-family:Helvetica;
+            text-align: center;
+
+        }
+
+        #context-div {
+
+            color: black;
+            font-size: 24px;
+            font-family:monospace;
+            text-align: center;
+        }
+
+
+        #url-info {
+            color: black;
+            font-size: 24px;
+            font-family: 'Times New Roman', Times, serif;
+            text-align: center;
+        }
+
+
+        #text-div {
+            color: darkgreen;
+            text-align: center;
+            padding: auto;
+            margin: auto;
+        }
+
+        #url-div {
+            color: darkgreen;
+            text-align: center;
+            padding: auto;
+            margin: auto;
+        }
+
+        </style>
+        
+    </head>
+    <body>
+
+
+
+        <script>
+
+           document.addEventListener('DOMContentLoaded', () => { 
+                const button = document.querySelector('#button-toggle');
+                const body = document.body;
+
+                button.addEventListener('click', () => {
+                    if (body.style.backgroundColor === 'white') {
+                        body.style.backgroundColor = 'black';
+                        body.style.color = 'white';
+                    } else {
+                        body.style.backgroundColor = 'white';
+                        body.style.color = 'black';
+                    }
+
+                }); 
+            });
+
+
+            
+            async function sendJsonRequest(endpoint, payload) {
+                const response = await fetch(endpoint, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Request failed: ${response.status}`);
+                }
+
+                return await response.json();
+            }
+
+
+            // One button handles both inputs
+            document.addEventListener("DOMContentLoaded", async (event) => {
+                const analyzeButton = document.querySelector(".analyze-button");
+
+                analyzeButton.addEventListener("click", async (event) => { 
+
+                    if (!analyzeButton) {
+                        console.error("Analyze button not found.");
+                        return `Analyze button failed to load.`;
+                    } else {
+
+                        const textInput = document.querySelector("#text-input").value.trim();
+                        const urlInput = document.querySelector("#url-input").value.trim();
+
+                        try {
+
+                            // Send both requests concurrently to the backend
+                            const [urlResponse, textResponse] = await Promise.all([
+                                urlInput
+                                    ? sendJsonRequest("http://127.0.0.1:5001/api/url", {
+                                        text: textInput,
+                                        url: urlInput,
+                                    })
+                                    : Promise.resolve(null),
+
+                                textInput
+                                    ? sendJsonRequest("http://127.0.0.1:5000/api/text", {
+                                        text: textInput
+                                    })
+                                    : Promise.resolve(null),
+
+                            ]);
+
+                            event.preventDefault();
+
+
+                            // Paste the data inside of the html elements for the user awareness.
+                            document.querySelector("#text").textContent = urlResponse.claim || textResponse.error;
+                            document.querySelector("#urls").textContent = urlResponse.response || urlResponse.error;
+
+                            // Const variables for the context box.
+                            const contextBox = document.querySelector("#context-info");
+                            const sourceList = urlResponse?.source;
+
+
+                            //  a for loop that scans the array with all of the source context.
+                            if (Array.isArray(sourceList) && sourceList.length > 0) {
+
+                                for (const item of sourceList) {
+                                    const entry = document.createElement("li");
+
+                                    const contextFound = document.createElement("p");
+                                    contextFound.textContent = item.context;
+                                    entry.appendChild(snippet);
+
+                                    const sourceLink = document.createElement("a");
+                                    sourceLink.href = item.url;
+                                    sourceLink.textContent = item.url;
+                                    sourceLink.target = "_blank";
+                                    entry.appendChild(sourceLink);
+
+                                    contextBox.appendChild(entry);
+                                }
+
+                            } else {
+                                document.querySelector("#context-info").textContent =  "Error the context was not able to be processed";
+                            }
+                          
+                            } catch (error) {
+                                console.error("Analysis error:", error);
+                            }
+
+
+                    // End of the else block for analyzeButton check
+                    }
+                  
+                // The end of the analyze button click event listener    
+                });
+            
+            // The end of the DOMContentLoaded event listener
+            });
+
+
+
+
+
+                   
+
+
+
+
+
+
+        </script>
+        
+        <h1 id="title"> 
+            Test claim Checker
+        </h1>
+
+
+      
+        <h2 class="sub-text">
+            Go into dark mode for URL detection, and Light mode to view text results.
+        </h2>
+
+
+        <h2 class="sub-text">
+            Enter a claim and URL to check how many claims appear of the simmilar type appear on the internet.
+        </h2>
+
+
+
+        <div id="button-toggle">
+            <button>
+                Click me to toggle dark and light mode
+            </button>
+        </div>
+
+
+
+        <div id="url-info">
+            <h2>
+                Simmilar claims scraped from the internet will appear below
+            </h2>
+
+            <ol id="search-results">
+
+            </ol>
+
+        </div>
+
+
+        <button class="analyze-button" type="button">
+            Click to track the claim
+        </button>
+
+
+
+        <div id="url-div">
+            <label for="url-input">Input URL here -> (https://)</label>
+            <input id="url-input" type="url"  name="input" placeholder="enter URL here in this box! ">
+        </div>
+
+    
+        <div id="text-div">
+            <label id="text-label"> Input claim from URL here</label>
+            <input id="text-input" type="text" placeholder="Enter Text here in this box!">
+        </div>
+
+
+    <div id="url-info">
+        <h2>
+            URL responses will appear below in dark mode.
+        </h2>
+        <ol id="urls">
+
+        </ol>
+
+      <div id="context-div">
+         <h2>Context found around the claim will appear below</h2>
+
+        <ol id="context-info">
+
+        </ol>
+    </div>
+        
+
+
+
+  
+    </body>
+</html>
