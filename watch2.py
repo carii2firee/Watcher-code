@@ -195,10 +195,11 @@ class URLWATCH:
                 if not isinstance(trafil_text, str):
                     continue
 
-                self.closest_sentences(trafil_text, user_claim)
+
+                # Implement the closest sentences inside of link storage so that it can be displayed on the ui.
+                # Already added it inside the link storage just append it to a dom element on the front-end.
+                closest_sentences = self.closest_sentences(trafil_text, user_claim)
     
-
-
                 # Variable which calls context extraction from a method inside the class for modularity.
                 context_extraction, claim_found = self.find_passage(trafil_text, user_claim)
 
@@ -206,7 +207,10 @@ class URLWATCH:
                     context = context_extraction
                 else:
                     # Return if the claim is none or false.
-                    context = "Context extraction failed, click the link below to view the official source! "
+                    context = None
+
+                if context == None or closest_sentences == None:
+                    continue
                         
 
                 # Change the link storage data structure later
@@ -214,7 +218,7 @@ class URLWATCH:
 
                     "url": url_source,
                     "context": context,
-
+                    "closest_sentences": f"Evidence that has similar content to the claim:   {closest_sentences}" if closest_sentences else "No sentences that are similar to the claim could be found. \n inside of extracted article above",
                 })
                     
                    
@@ -247,14 +251,14 @@ class URLWATCH:
 
 
     # Test code written by claude to check what number the sentences in a article align with the user claim.
-    def closest_sentences(self, text, claim, max_matches=3):
+    def closest_sentences(self, text, claim, max_matches=6):
         sentences = [s for s in re.split(r'(?<=[.!?])\s+', text) if len(s) > 20]
 
         scored = sorted(((fuzz.token_set_ratio(claim, s), s) for s in sentences), reverse=True)
 
         for score, s in scored[:max_matches]:
             print(f"{score:.1f}  {s[:80]}")
-        return [s for score, s in scored[:max_matches] if score > 60]
+        return [s for score, s in scored[:max_matches] if score > 65]
     
     
     # Context extraction function.
