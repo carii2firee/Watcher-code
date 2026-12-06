@@ -182,7 +182,6 @@
                             const contextDiv = document.querySelector("#context-div");
                             const contextBox = document.querySelector("#context-info");
                             const sourceList = urlResponse?.source;
-
                            
 
 
@@ -190,11 +189,25 @@
                             if (Array.isArray(sourceList) && sourceList.length > 0) {
 
                                 for (const item of sourceList) {
-                                    const entry = document.createElement("li");
 
-                                    const snippet = document.createElement("p");
-                                    snippet.textContent = item.context;
-                                    entry.appendChild(snippet);
+                                    const closestSentences = document.createElement("p");
+                                    closestSentences.textContent = item.closest_sentences;
+                                    evalResults.textContent = closestSentences.textContent || " Error occured when retrieving closest sentences from the source.";
+
+                                    const entry = document.createElement("li");
+                                    if (item.context != null) {
+
+                                        const snippet = document.createElement("p");
+                                        snippet.textContent = item.context;
+                                        entry.appendChild(snippet);
+
+                                    } else {
+
+                                        const noContext = document.createElement("p");
+                                        noContext.textContent = "No context could be found for this source.";
+                                        entry.appendChild(noContext);
+
+                                    }
 
                                     const sourceLink = document.createElement("a");
                                     sourceLink.href = item.url;
@@ -203,6 +216,8 @@
                                     entry.appendChild(sourceLink);
 
                                     contextBox.appendChild(entry);
+
+                    
 
                                     while (contextDiv.childElementCount > 9) {
                                         contextBox.remove(contextBox.firstChild);
@@ -247,7 +262,7 @@
         </script>
         
         <h1 id="title"> 
-            Test claim Checker
+            Watcher claim checker algorithm
         </h1>
 
 
@@ -258,7 +273,7 @@
 
 
         <h2 class="sub-text">
-            Enter a claim and URL to check how many claims appear of the simmilar type appear on the internet.
+            Enter a claim and URL to check how many claims appear of the simmilar on the internet.
         </h2>
 
 
@@ -306,7 +321,7 @@
     <div id="url-info">
 
         <div id="forbidden-div">
-            <h2> Forbidden/directs will appear below! </h2>
+            <h2> Forbidden/directs and sentences simmilar to the claim entered will appear below! </h2>
 
             <ol id="eval-results">
 
@@ -314,8 +329,8 @@
         </div>
 
         <div id="context-div">
-            <h2>Context found around the claim will appear below</h2>
 
+            <h3> Context found around the claim will appear below </h3>
             <ol id="context-info">
             </ol>
 
