@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
     <head>
+
         <title>Webpage</title>
         <style>
 
@@ -29,6 +30,7 @@
             text-align: center;
         }
 
+        
         #title{
             color:lightgreen;
             font-size: 50px;
@@ -38,6 +40,7 @@
             animation-fill-mode: forwards;
 
         }
+        
 
         
         .sub-text {
@@ -105,21 +108,23 @@
             });
 
 
-            
+            // Async function to send requests to the backend with the endpoint and payload as params            
             async function sendJsonRequest(endpoint, payload) {
-                const response = await fetch(endpoint, {
+                // payload consists of method, headers, and body. -
+                const watcherResp = await fetch(endpoint, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json"
                     },
+                    // Before sending the payload, we need to convert it to a JSON string.
                     body: JSON.stringify(payload)
                 });
 
-                if (!response.ok) {
-                    throw new Error(`Request failed: ${response.status}`);
+                if (!watcherResp.ok) {
+                    throw new Error(`Request failed: ${watcherResp.status}`);
                 }
 
-                return await response.json();
+                return await watcherResp.json();
             }
 
 
@@ -139,7 +144,7 @@
 
                         try {
 
-                            // Send both requests concurrently to the backend
+                            // Send both requests concurrently to the backend, keep array so future actions arent a headache
                             const [urlResponse, textResponse] = await Promise.all([
                                 urlInput
                                     ? sendJsonRequest("http://127.0.0.1:5001/api/url", {
@@ -150,22 +155,35 @@
 
                                 textInput
                                     ? sendJsonRequest("http://127.0.0.1:5000/api/text", {
-                                        text: textInput
+                                        text: textInput,
                                     })
                                     : Promise.resolve(null),
 
                             ]);
 
+
+
                             event.preventDefault();
 
 
-                            // Paste the data inside of the html elements for the user awareness.
-                            document.querySelector("#urls").textContent = urlResponse.response || urlResponse.error;
-                            document.querySelector("#search-results").textContent = urlResponse.redirects || urlResponse.error;
+                            // urls HTML element was removed - 7:39 AM
+                            const evalResults = document.querySelector("#eval-results");
+                            const totalResults = document.querySelector("#total-results");
 
+                            // display evaluative data based on specific query.
+                            totalResults.textContent = urlResponse?.results || "No total results could be found";
+                            totalResults.textContent = urlResponse?.claim || "No claim could be found as input!";
+            
+
+                            evalResults.textContent = urlResponse?.redirects || "redirects were not able to be generated.";                            
                             // Const variables for the context box.
+
+        
+                            const contextDiv = document.querySelector("#context-div");
                             const contextBox = document.querySelector("#context-info");
                             const sourceList = urlResponse?.source;
+
+                           
 
 
                             //  a for loop that scans the array with all of the source context.
@@ -185,24 +203,26 @@
                                     entry.appendChild(sourceLink);
 
                                     contextBox.appendChild(entry);
-                                }
 
-
-                                    while (contextBox.childElementCount > 15) {
+                                    while (contextDiv.childElementCount > 9) {
                                         contextBox.remove(contextBox.firstChild);
                                     }
+
+                                }
+
 
 
                             } else {
                                 contextBox.textContent =  "Error the context was not able to be processed";
-                                contextBox.textContent = "";
+                                // Clear the text content display after displaying the error.
 
                             }
                           
-                            } catch (error) {
-                                console.error("Analysis error:", error);
-                            }
-
+                        } catch(error) {
+                            console.log("Error has been found", error);
+                        }
+                        
+                        
 
                     // End of the else block for analyzeButton check
                     }
@@ -251,13 +271,15 @@
 
 
 
+
+
+
         <div id="url-info">
             <h2>
-                Claim retrieval information will appear below!
+                Total web results found will appear below!
             </h2>
 
-            <ol id="search-results">
-
+            <ol id="total-results">
             </ol>
 
         </div>
@@ -282,19 +304,23 @@
 
 
     <div id="url-info">
-        <h2>
-           Claim/URL information will appear below.
-        </h2>
-        <ol id="urls">
 
-        </ol>
+        <div id="forbidden-div">
+            <h2> Forbidden/directs will appear below! </h2>
 
-      <div id="context-div">
-         <h2>Context found around the claim will appear below</h2>
+            <ol id="eval-results">
 
-        <ol id="context-info">
+            </ol>
+        </div>
 
-        </ol>
+        <div id="context-div">
+            <h2>Context found around the claim will appear below</h2>
+
+            <ol id="context-info">
+            </ol>
+
+        </div>
+
     </div>
         
 
