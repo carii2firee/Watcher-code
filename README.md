@@ -1,3 +1,7 @@
+12/6/2026 - Watcher discontinued because Scite is doing what Watcher was designed to do.
+
+
+
 # Watcher
 
 **An evolving information-retrieval system for exploring claims, discovering sources, and examining the context behind online information.**
