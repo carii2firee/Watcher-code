@@ -8,7 +8,7 @@
 
 ## Overview
 
-Watcher is a full-stack information-retrieval project built with Python, JavaScript, and Flask. I designed this system to explore how someone who dislikes misinformation can move beyond a single article claim or search result being the source of truth, leading them to discover additional sources and examine the context surrounding a particular claim.
+Watcher is a full-stack information-retrieval project built with Python, JavaScript, and Flask. I designed this system to explore how someone who dislikes misinformation can move beyond a single article claim or search result being the source of truth, leading them to discover additional sources and examine the context surrounding a particular claim they enter within the extracted text of url articles.
 
 The system takes an article URL and a user-provided claim, extracts the article's text, searches for related sources, and extracts relevant textual context for further examination.&#x20;
 
