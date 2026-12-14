@@ -19,6 +19,11 @@
             text-align: center;
             padding: auto;
             margin: auto;
+    
+        }
+
+        #context-div > ol::marker {
+            color: green;
         }
 
         .analyze-button {
@@ -80,6 +85,16 @@
             text-align: center;
             padding: auto;
             margin: auto;
+        }
+
+        #forbidden-div > ol {
+            font-weight: 200px;
+            font-size: 25px;
+        }
+
+        #forbidden-div > p {
+            font-weight: bold;
+            font-size: 30px;
         }
 
         </style>
@@ -173,9 +188,14 @@
                             // display evaluative data based on specific query.
                             totalResults.textContent = urlResponse?.results || "No total results could be found";
                             totalResults.textContent = urlResponse?.claim || "No claim could be found as input!";
-            
+                            totalResults.textContent = urlResponse?.redirects || "redirects were not able to be generated."; 
+                            totalResults.textContent = urlResponse?.forbidden_errors || "No forbidden errors have been found",
+                            totalResults.textContent = urlResponse?.incapsula_errors || "No Incapsula errors have been found",
+                            totalResults.textContent = urlResponse?.status || "Status was unsuccessful";
 
-                            evalResults.textContent = urlResponse?.redirects || "redirects were not able to be generated.";                            
+
+                            
+                            evalResults.textContent = urlResponse?.closest_sentences || "There were no closest sentence matches." ;                          
                             // Const variables for the context box.
 
         
@@ -262,7 +282,7 @@
         </script>
         
         <h1 id="title"> 
-            Watcher claim checker algorithm
+            Watcher - want to find claim relevence faster welcome.
         </h1>
 
 
@@ -323,6 +343,7 @@
         <div id="forbidden-div">
             <h2> Forbidden/directs and sentences simmilar to the claim entered will appear below! </h2>
 
+            <p> High level sentence match inside the final url extracted towards the claim entered below:</p>
             <ol id="eval-results">
 
             </ol>
@@ -330,7 +351,9 @@
 
         <div id="context-div">
 
-            <h3> Context found around the claim will appear below </h3>
+            <h3> Context found from search across the web will show below! </h3>
+
+              <p> Disclaimer: The information provided is for educational purposes only. Also context might appear more than once. </p>
             <ol id="context-info">
             </ol>
 
