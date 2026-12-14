@@ -25,53 +25,121 @@ api_key = os.getenv("SERP_API_KEY")
 # SerpAPI initialization.
 client = serpapi.Client(api_key=api_key)
 
-
-# Certainty keywords that hold the keywords found inside the context.
 percent = "%"
 
-certainty_words = {
-            "high": {
-                "keywords": [
-                    f"100{percent}",
-                    "certain",
-                    "confident",
-                    "for sure",
-                    "without a doubt",
-                    "positive",
-                    "absolutely",
-                    "definitely",
-                    "totally",
-                    "completely",
-                    "guaranteed",
-                ]
-            },
-            "mid": {
-                "keywords": [
-                    "not quite sure",
-                    "uncertain",
-                    "likely",
-                    "probably",
-                    "almost certain",
-                    "possibly",
-                    "maybe",
-                    "potentially",
-                ]
-            },
-            "low": {
-                "keywords": [
-                    "unlikely",
-                    "nope",
-                    "not sure",
-                    "i dont know",
-                    "not certain",
-                    "not really sure",
-                    "probably not",
-                    "questionable",
-                    "no",
-                    "negative",
-                ]
-            },
-        }
+
+# Look for a way to populate the keywords with the keywords, and see if they can be found in the future.
+words_structure = {
+
+    "agree": {
+
+        "keywords": [
+            f"100{percent}",
+            "certain",
+            "confident",
+            "for sure",
+            "without a doubt",
+            "absolutely",
+            "definitely",
+            "totally",
+            "completely",
+            "guaranteed",
+            # added: article-style high-commitment language
+            "certainly",
+            "undeniably",
+            "unquestionably",
+            "undoubtedly",
+            "beyond doubt",
+            "no doubt",
+            "clearly",
+            "obviously",
+            "evidently",
+            "proven",
+            "proves",
+            "demonstrates",
+            "demonstrated",
+            "confirms",
+            "well-documented",
+            "always",
+            "never",
+            "without exception",
+            "in every case",
+            "inevitably",
+        ]
+    },
+    "neutral": {
+        "keywords": [
+            "not quite sure",
+            "uncertain",
+            "likely",
+            "probably",
+            "almost certain",
+            "possibly",
+            "maybe",
+            "potentially",
+            # added: article-style hedges
+            "may",
+            "might",
+            "could",
+            "perhaps",
+            "suggests",
+            "suggest",
+            "appears",
+            "seems",
+            "seemingly",
+            "tends to",
+            "often",
+            "generally",
+            "usually",
+            "mostly",
+            "typically",
+            "arguably",
+            "has the potential to",
+            "have the potential to",
+            "is expected to",
+            "is projected to",
+            "according to",
+            "reportedly",
+            "allegedly",
+            "linked to",
+            "associated with",
+            "evidence is mixed",
+            "evidence seems mixed",
+        ]
+    },
+    "disagree": {
+        "keywords": [
+            "unlikely",
+            "nope",
+            "not sure",
+            "i dont know",
+            "i don't know",
+            "not certain",
+            "not really sure",
+            "probably not",
+            "questionable",
+            # added: doubt / denial in article prose
+            "doubtful",
+            "dubious",
+            "improbable",
+            "implausible",
+            "unproven",
+            "unsubstantiated",
+            "unverified",
+            "disputed",
+            "contested",
+            "debunked",
+            "no evidence",
+            "little evidence",
+            "no proof",
+            "not supported",
+            "remains unclear",
+            "cannot be confirmed",
+        ]
+    },
+}
+
+
 
 
 # URL watch class which controls the url and text conversion.
@@ -118,33 +186,31 @@ class URLWATCH:
         link_storage = []
         seen_urls = set()
         forbidden_url = 0
+        incap_count = 0
+        keyword_found = []
 
         for i, data in enumerate(total_web_results, 1):
 
 
 
             # ========== URL PARSING SECTION =========
-            loop_url = urlparse(data.get("link"))
 
-            if loop_url.scheme not in ("http", "https"):
+            parse_url = urlparse(data.get("link"))
+
+            if parse_url.scheme not in ("http", "https"):
                 continue
-
-            url_source = data.get("link")
 
 
             # Save the normalized url inside the cached set to prevent duplicates from being processed.
-            url_normalized = self.normalize_url(loop_url)
-            if not isinstance(url_normalized, str):
-                continue
+            url_normalized = self.normalize_url(parse_url)
+            
             if url_normalized in seen_urls:
                 continue
+
             seen_urls.add(url_normalized)
 
-
-
-
             # Validate and deduplicate before making requests.
-            if not isinstance(url_source, str) or not normalize_url:
+            if not isinstance(url_normalized, str) or not normalize_url:
                 continue
 
 
@@ -152,10 +218,10 @@ class URLWATCH:
 
 
             # ========== TRAFIL SECTION =========
-            trafil_url = fetch_url(url_source)
+            trafil_url = fetch_url(url_normalized)
 
             if not trafil_url:
-                print("Sorry couldnt fetch the url given! ")
+                print("Sorry it's likely the normalized url's website blocked text extraction - e.g marked as bot. ")
                 continue
             
             extract_trafil = extract(trafil_url)
@@ -167,7 +233,7 @@ class URLWATCH:
             #print(f"EXTRACTED SERPAPI URL TEXT WITH TRAFIL -> {extract_trafil}")
 
             # Send out a request to grab the url but dont allow any re-directs.
-            url_response = requests.get(url_source, allow_redirects=False, timeout=8)
+            url_response = requests.get(url_normalized, allow_redirects=False, timeout=8)
 
 
             # ========== Check for redirect section =================
@@ -187,46 +253,85 @@ class URLWATCH:
 
             try:
                 # Let the redirected url establish which form of text extraction should occur.
+
                 if trafil_url:
                     trafil_text = extract_trafil
 
-                #print(f"Data returned from page_text -> {url_source} iteration #{i}")
 
+                #print(f"Data returned from page_text -> {url_normalized} iteration #{i}")
                 if not isinstance(trafil_text, str):
                     continue
 
 
-                # Implement the closest sentences inside of link storage so that it can be displayed on the ui.
+                # Implement the closest sentences inside of link storage so that it can be displayed on the UI.
                 # Already added it inside the link storage just append it to a dom element on the front-end.
+
+                if "Incapsula incident ID" in trafil_text:
+                    print("Incapsula Error has occured!")
+                    incap_count += 1
+                    continue
+
                 closest_sentences = self.closest_sentences(trafil_text, user_claim)
     
                 # Variable which calls context extraction from a method inside the class for modularity.
-                context_extraction, claim_found = self.find_passage(trafil_text, user_claim)
+                context_text_extraction, claim_found = self.returned_passage_context(trafil_text, user_claim)
+                
 
-                if context_extraction != None and claim_found == True:
-                    context = context_extraction
+                if context_text_extraction != None and claim_found:
+                    context = context_text_extraction
+
+
+
+
+                    # ========== Context extraction/context evaluation section ==========
+                    for level_box, keywords_box in words_structure.items():
+                        for keywords in keywords_box["keywords"]:
+
+
+                            # Set the words inside the context inside the data structure to then be able to scan this structure for simmilar
+                            
+                            # Find keywords inside of the corpus of text and the context extracted and.
+                            keyword_index = context_text_extraction.lower().find(keywords.lower())
+                            context_index = context.lower().find(keywords.lower())
+
+                
+                            if keyword_index != -1:
+                                keyword_found = f"{keywords} found at level ->{level_box} inside of the context extracted from the url -> {url_normalized} "
+                            
+                            if context_index != -1:
+                                keyword_found = f"{keywords} found at level -> {level_box} inside of the context extracted from the url -> {url_normalized} "
+                        
+                            # Else catch if both indexes return -1.
+
+                            else:
+                                keyword_found = f"Error, no relevent keyword found!"
+
+                    # ========== END OF KEYWORD SEARCH SECTION ==========
+
                 else:
                     # Return if the claim is none or false.
                     context = None
-
-                if context == None or closest_sentences == None:
-                    continue
                         
-
                 # Change the link storage data structure later
                 link_storage.append({
 
-                    "url": url_source,
-                    "context": context,
-                    "closest_sentences": f"Evidence that has similar content to the claim:   {closest_sentences}" if closest_sentences else "No sentences that are similar to the claim could be found. \n inside of extracted article above",
+                    # Index into the boxes of both the key value pairs. 
+                    "url": url_normalized if url_normalized else "No url could be extracted",
+                    "context": context if context not in (None, "") else "For this iteration context returned None, please check url for source content!",
+                    # Make closest return none if a score doesnt reach above the current 65 score range.
+                    "closest_sentences": closest_sentences  
+                    if closest_sentences else "There weren't any high enough matches, tune weightings if you want a response",
                 })
+
+                # Return all of the relevent urls inside of link storage.
+                print(f"Link storage currently has stored -> {seen_urls}")
                     
                    
 
 
             # Exception comment  that handles any errors that could be caught within the try, except block.
             except Exception as error:
-                print(f"Source extraction failed for {url_source}: {error}")
+                print(f"Source extraction failed for {url_normalized}: {error}")
                 continue
                                 
 
@@ -236,7 +341,9 @@ class URLWATCH:
             # Newly implemented key value pairs call through front-end if you need the data.
             "search_results_count": len(total_web_results),
             "successfully_extracted": len(link_storage),
-            "forbidden_errors": forbidden_url,
+            "forbidden_errors": forbidden_url if forbidden_url > 0 else "No forbidden errors detected",
+            "incapsula_errors": incap_count if incap_count > 0 else "No incapsula errors detected",
+    
 
 
             # You just changed the text inside ceertainty words and the key.
@@ -245,29 +352,31 @@ class URLWATCH:
             "claim": f"Claim found from client: {user_claim}",
             "redirects": f"Total 403 forbidden errors found -> {forbidden_url}",
             "source": link_storage,
-            "results": f"Total web results found to claim: [{user_claim}] -> [{total_sources}]",
+            "results": f"Total web results found to claim: [{user_claim}] -> [{total_sources}] level associated -> {keyword_found} ",
             "status": "Analysis Completed",
         }
 
 
     # Test code written by claude to check what number the sentences in a article align with the user claim.
     def closest_sentences(self, text, claim, max_matches=6):
+
+        # Check if the sentence is greater than 20 words to make sure the text isnt to short.
         sentences = [s for s in re.split(r'(?<=[.!?])\s+', text) if len(s) > 20]
-
         scored = sorted(((fuzz.token_set_ratio(claim, s), s) for s in sentences), reverse=True)
-
+   
         for score, s in scored[:max_matches]:
-            print(f"{score:.1f}  {s[:80]}")
-        return [s for score, s in scored[:max_matches] if score > 65]
+            print(f"{score:.2f}  {s[:80]}")
+            return [s for score, s in scored[:max_matches] if score > 75]
+        return None
     
     
     # Context extraction function.
-    def find_passage(self, text, claim, context_length=500):
-        text_lowercase = text.lower()
-        claim_index = text_lowercase.find(claim)
+    def returned_passage_context(self, trafil_text, claim, context_length=500):
+        text_lowercase = trafil_text.lower()
+        claim_index = text_lowercase.find(claim.lower())
 
         if claim_index != -1:
-            return text[max(0, claim_index - context_length): claim_index + len(claim) + context_length], True
+            return trafil_text[max(0, claim_index - context_length): claim_index + len(claim) + context_length], True
         return None, False
     
 
