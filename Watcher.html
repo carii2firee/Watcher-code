@@ -97,6 +97,23 @@
             font-size: 30px;
         }
 
+        .evaluation-section > p {
+            color:blue;
+        }
+
+        .evaluation-section > h2 {
+            color:darkblue;
+        }
+
+         #context-div > h3 {
+            color:mediumseagreen;
+        }
+
+        #context-div > #context-info  {
+            color: darkgreen;
+        }
+
+
         </style>
         
     </head>
@@ -125,14 +142,18 @@
 
             // Async function to send requests to the backend with the endpoint and payload as params            
             async function sendJsonRequest(endpoint, payload) {
+
                 // payload consists of method, headers, and body. -
                 const watcherResp = await fetch(endpoint, {
                     method: "POST",
+
                     headers: {
                         "Content-Type": "application/json"
                     },
+
                     // Before sending the payload, we need to convert it to a JSON string.
                     body: JSON.stringify(payload)
+
                 });
 
                 if (!watcherResp.ok) {
@@ -181,31 +202,41 @@
                             event.preventDefault();
 
 
-                            // urls HTML element was removed - 7:39 AM
+                            // Use query selector for these two
                             const evalResults = document.querySelector("#eval-results");
                             const totalResults = document.querySelector("#total-results");
 
-                            // display evaluative data based on specific query.
-                            totalResults.textContent = urlResponse?.results || "No total results could be found";
-                            totalResults.textContent = urlResponse?.claim || "No claim could be found as input!";
-                            totalResults.textContent = urlResponse?.redirects || "redirects were not able to be generated."; 
-                            totalResults.textContent = urlResponse?.forbidden_errors || "No forbidden errors have been found",
-                            totalResults.textContent = urlResponse?.incapsula_errors || "No Incapsula errors have been found",
-                            totalResults.textContent = urlResponse?.status || "Status was unsuccessful";
+                            // USe getElement for each of the paragraph elements inside the html element.
+                            const minYear = document.getElementById("min-year");
+                            const claim = document.getElementById("claim");
+                            const redirects = document.getElementById("redirects");
+                            const forbiddenErrors = document.getElementById("forbidden-errors");
+                            const incapsulaErrors = document.getElementById("incapsula-errors");
+                            const status = document.getElementById("status");
+                            const closestContext = document.getElementById("closest-context")
+
+                            // Append the data inside the text content of each const variable.
+                            closestContext.textContent = urlResponse?.closest_context || "No relevant context could be extracted.";
+                            totalResults.textContent = urlResponse?.results ?? "No total results could be found.";
+                            minYear.textContent = urlResponse?.min_year ?? "No publication year found.";
+                            claim.textContent = urlResponse?.claim || "No claim could be found as input!";
+                            redirects.textContent = urlResponse?.redirects ?? "No redirects were found.";
+                            forbiddenErrors.textContent = urlResponse?.forbidden_errors ?? "No forbidden errors have been found.";
+                            incapsulaErrors.textContent = urlResponse?.incapsula_errors ?? "No Incapsula errors have been found.";
+                            status.textContent = urlResponse?.status ?? "Status was unsuccessful";
+                            
 
 
                             
-                            evalResults.textContent = urlResponse?.closest_sentences || "There were no closest sentence matches." ;                          
-                            // Const variables for the context box.
-
-        
-                            const contextDiv = document.querySelector("#context-div");
+                            
+                            
+                            // Const variables for the context box which is the box that hold the context info.
                             const contextBox = document.querySelector("#context-info");
                             const sourceList = urlResponse?.source;
                            
 
 
-                            //  a for loop that scans the array with all of the source context.
+                            //  Make sure the data inside of sourcelist is strictly and array.
                             if (Array.isArray(sourceList) && sourceList.length > 0) {
 
                                 for (const item of sourceList) {
@@ -215,17 +246,22 @@
                                     evalResults.textContent = closestSentences.textContent || " Error occured when retrieving closest sentences from the source.";
 
                                     const entry = document.createElement("li");
+
                                     if (item.context != null) {
 
-                                        const snippet = document.createElement("p");
-                                        snippet.textContent = item.context;
-                                        entry.appendChild(snippet);
+                                        const contextBar = document.createElement("p");
+                                        
+                                        // Append the context to the text content within contextBar
+                                        contextBar.textContent = item.context;
+                                        entry.appendChild(contextBar);
+                                        contextBox.appendChild(entry);
 
                                     } else {
 
                                         const noContext = document.createElement("p");
                                         noContext.textContent = "No context could be found for this source.";
                                         entry.appendChild(noContext);
+                                        contextBox.appendChild(entry);
 
                                     }
 
@@ -234,12 +270,11 @@
                                     sourceLink.textContent = item.url;
                                     sourceLink.target = "_blank";
                                     entry.appendChild(sourceLink);
-
                                     contextBox.appendChild(entry);
 
                     
 
-                                    while (contextDiv.childElementCount > 9) {
+                                    while (contextBox.length >= 4) {
                                         contextBox.remove(contextBox.firstChild);
                                     }
 
@@ -282,7 +317,7 @@
         </script>
         
         <h1 id="title"> 
-            Watcher - want to find claim relevence faster welcome.
+            Watcher - tired of clicking numerous articles use me to work smarter!
         </h1>
 
 
@@ -293,14 +328,14 @@
 
 
         <h2 class="sub-text">
-            Enter a claim and URL to check how many claims appear of the simmilar on the internet.
+            Enter a claim and URL to check how many claims appear that are simmilar on the internet with some evaluation results along with it.
         </h2>
 
 
 
         <div id="button-toggle">
             <button>
-                Click me to toggle dark and light mode
+                Having a hard time seeing, try Dark Mode.
             </button>
         </div>
 
@@ -317,6 +352,20 @@
             <ol id="total-results">
             </ol>
 
+            
+            <div class="evaluation-section">
+                <h2> Watcher Evaluation Section! </h2>
+                <p id="closest-sentences"></p>
+                <p id="min-year"></p>
+                <p id="total-results"></p>
+                <p id="claim"></p>
+                <p id="redirects"></p>
+                <p id="forbidden-errors"></p>
+                <p id="incapsula-errors"></p>
+                <p id="status"></p>
+                <p id="closest-context"></p>
+            </div>
+
         </div>
 
 
@@ -327,14 +376,16 @@
 
 
         <div id="url-div">
-            <label for="url-input">Input URL here -> (https://)</label>
-            <input id="url-input" type="url"  name="input" placeholder="enter URL here in this box! ">
+            <label for="url-input">Input URL here 
+                <input id="url-input" type="url"  name="input" placeholder="e.g https://...">
+            </label>
         </div>
 
     
         <div id="text-div">
-            <label id="text-label"> Input claim from URL here</label>
-            <input id="text-input" type="text" placeholder="Enter Text here in this box!">
+            <label id="text-label"> Input claim from URL here
+                <input id="text-input" type="text" placeholder="Misinformation is bad!">
+            </label>
         </div>
 
 
@@ -345,8 +396,8 @@
 
             <p> High level sentence match inside the final url extracted towards the claim entered below:</p>
             <ol id="eval-results">
-
             </ol>
+
         </div>
 
         <div id="context-div">
