@@ -7,6 +7,17 @@ import requests
 import serpapi
 import os
 from dotenv import load_dotenv
+from sentence_transformers import SentenceTransformer, util
+
+# loads once at startup, not on every request
+
+
+""" Official backend endpoint for watcher, also a reminder that all of the code to support url normalization, url extraction for the inputted url, etc has been 
+commented out on 12/29/2026 """
+
+
+# htmldate, used to track the publication date of each url that comes through before the text is extracted inside of it.
+from htmldate import find_date
 
 
 # Test library to match sentences to percentage matches to the original claim.
@@ -22,8 +33,10 @@ app = Flask(__name__)
 load_dotenv()
 api_key = os.getenv("SERP_API_KEY")
 
-# SerpAPI initialization.
+# External API init section.
 client = serpapi.Client(api_key=api_key)
+semantic_model = SentenceTransformer("multi-qa-MiniLM-L6-cos-v1")
+
 
 percent = "%"
 
@@ -146,30 +159,32 @@ words_structure = {
 class URLWATCH:
 
     # Analysis class function which takes in both the url and text as param. (self, url, text):
-    def analysis(self, url, text):
+    def analysis(self, text):
 
 
         # Determine whether the submitted input is a URL.
-        parsed_url = urlparse(url.strip())
-        normalize_url = self.normalize_url(parsed_url)
+        #parsed_url = urlparse(url.strip())
+
+        # Dont care much for the first url publication date mainly because its the url the user liekly inspected already.
+        #normalize_url = self.normalize_url(parsed_url)
 
 
-        if not normalize_url or not parsed_url:
+        #if not normalize_url or not parsed_url:
 
-            return {
-                "response": "Invalid URL type entered.",
-                "status": "Sequence could not be completed."
-            }
+            #return {
+              #  "response": "Invalid URL type entered.",
+               # "status": "Sequence could not be completed."
+            #}
         
         # Leave this commented out for now to see if the returned values can actually be displayed.
         # returned_words = extract_webpage_text(url.strip()) or ""
 
         # Return the user claim stripped and lowered.
-        user_claim = text.lower().strip()
+        pre_claim = text.lower().strip()
 
         # Results that are used for the serpAPI 
         results = client.search({
-            "q": user_claim,
+            "q": pre_claim,
             "engine": "google",
             "location": "Austin, Texas, United States",
             "google_domain": "google.com",
@@ -179,15 +194,17 @@ class URLWATCH:
 
 
         # get inside of the organic results data structure.
-        total_web_results = results.get("organic_results", []) or  []
+        total_web_results = results.get("organic_results") or  []
 
         total_sources = len(total_web_results)
 
+        # A sequence of important storage variables.
         link_storage = []
         seen_urls = set()
         forbidden_url = 0
         incap_count = 0
         keyword_found = []
+        pub_list_year = []
 
         for i, data in enumerate(total_web_results, 1):
 
@@ -210,11 +227,42 @@ class URLWATCH:
             seen_urls.add(url_normalized)
 
             # Validate and deduplicate before making requests.
-            if not isinstance(url_normalized, str) or not normalize_url:
+            if not isinstance(url_normalized, str):
                 continue
 
 
-            #print(f"Seen url currently has stored -> {seen_urls}")
+            print(f"Seen url currently has stored -> {seen_urls}")
+
+
+              # =======================================
+            #print(f"EXTRACTED SERPAPI URL TEXT WITH TRAFIL -> {extract_trafil}")
+            
+             # Send out a request to grab the url but dont allow any re-directs - returns an 200 ok object not text.
+            url_response = requests.get(url_normalized, allow_redirects=False)
+            
+                        
+            
+            
+             # ========== Check for redirect section =================
+            if url_response.status_code in (301, 302, 303, 307, 308):
+                redirected_url= url_response.headers.get("Location")
+                ready_url = urlparse(redirected_url)
+                url_normalized = self.normalize_url(ready_url)
+                forbidden_url += 1
+            
+            elif url_response.status_code != 200: continue 
+            else: print("No 300 status code errors triggered through this iteration.")
+            
+             # =======================================================
+
+
+            # Get pub date - here so that I can successfully go through potential redirect normalization and regular normalizations.
+            pub_date = find_date(url_normalized)
+                         
+            if pub_date != None:
+                pub_year = int(pub_date[:4])
+                pub_list_year.append(pub_year)
+                print(f"Year the article was published: {pub_list_year}")
 
 
             # ========== TRAFIL SECTION =========
@@ -229,26 +277,6 @@ class URLWATCH:
             if extract_trafil is None:
                 continue
 
-            # =======================================
-            #print(f"EXTRACTED SERPAPI URL TEXT WITH TRAFIL -> {extract_trafil}")
-
-            # Send out a request to grab the url but dont allow any re-directs.
-            url_response = requests.get(url_normalized, allow_redirects=False, timeout=8)
-
-
-            # ========== Check for redirect section =================
-            if url_response.status_code in (301, 302, 303, 307, 308):
-                trafil_text = url_response.headers.get("Location")
-                forbidden_url += 1
-        
-    
-            elif url_response.status_code != 200:
-                continue 
-
-            else:
-                print("No status code errors.")
-
-            # =======================================================
 
 
             try:
@@ -258,7 +286,7 @@ class URLWATCH:
                     trafil_text = extract_trafil
 
 
-                #print(f"Data returned from page_text -> {url_normalized} iteration #{i}")
+                print(f"Data returned from page_text -> {url_normalized} iteration #{i}")
                 if not isinstance(trafil_text, str):
                     continue
 
@@ -271,16 +299,24 @@ class URLWATCH:
                     incap_count += 1
                     continue
 
-                closest_sentences = self.closest_sentences(trafil_text, user_claim)
+
+
+                # If claim matching doesnt work use semantic matching instead.
+                user_claim =  self.find_page_claim(trafil_text, pre_claim)
     
                 # Variable which calls context extraction from a method inside the class for modularity.
                 context_text_extraction, claim_found = self.returned_passage_context(trafil_text, user_claim)
+                print(f"Relevent context storage is currently -> {context_text_extraction}")
+                print(f"Context extraction completed: {claim_found}")
                 
+
+                # get the closest lexical sims for context stored.
+                closest_context = self.closest_sentences(context_text_extraction or "", user_claim)
+                print(f"Closest context found during iteration {i} -> {closest_context} also length of relevent context -> {len(closest_context)}")        
+
 
                 if context_text_extraction != None and claim_found:
                     context = context_text_extraction
-
-
 
 
                     # ========== Context extraction/context evaluation section ==========
@@ -294,7 +330,9 @@ class URLWATCH:
                             keyword_index = context_text_extraction.lower().find(keywords.lower())
                             context_index = context.lower().find(keywords.lower())
 
-                
+
+
+                            # Keyword found not used right now, making refinments to UI.
                             if keyword_index != -1:
                                 keyword_found = f"{keywords} found at level ->{level_box} inside of the context extracted from the url -> {url_normalized} "
                             
@@ -304,7 +342,7 @@ class URLWATCH:
                             # Else catch if both indexes return -1.
 
                             else:
-                                keyword_found = f"Error, no relevent keyword found!"
+                                keyword_found = f"Error, no relevent keyword found for this iteration!"
 
                     # ========== END OF KEYWORD SEARCH SECTION ==========
 
@@ -317,14 +355,12 @@ class URLWATCH:
 
                     # Index into the boxes of both the key value pairs. 
                     "url": url_normalized if url_normalized else "No url could be extracted",
-                    "context": context if context not in (None, "") else "For this iteration context returned None, please check url for source content!",
-                    # Make closest return none if a score doesnt reach above the current 65 score range.
-                    "closest_sentences": closest_sentences  
-                    if closest_sentences else "There weren't any high enough matches, tune weightings if you want a response",
+                    "context": f"{context} | Official article publication date found: {pub_date}" if context not in (None, "") else "For this iteration context returned None, please check url for source content!",
+                    "closest_sentences": " ".join(closest_context) if closest_context else None,
                 })
 
                 # Return all of the relevent urls inside of link storage.
-                print(f"Link storage currently has stored -> {seen_urls}")
+                #print(f"Link storage currently has stored -> {seen_urls}")
                     
                    
 
@@ -341,18 +377,16 @@ class URLWATCH:
             # Newly implemented key value pairs call through front-end if you need the data.
             "search_results_count": len(total_web_results),
             "successfully_extracted": len(link_storage),
-            "forbidden_errors": forbidden_url if forbidden_url > 0 else "No forbidden errors detected",
-            "incapsula_errors": incap_count if incap_count > 0 else "No incapsula errors detected",
+            "incapsula_errors": f" Total Incapsula Errors: {incap_count}" if incap_count > 0 else "No incapsula errors detected",
+            "keyword_found": keyword_found,
+            "min_year": f"Earliest publication date: {min(pub_list_year)} " if len(pub_list_year) > 1 else None,
     
-
-
-            # You just changed the text inside ceertainty words and the key.
 
             # Old already implemented key value pairs.
             "claim": f"Claim found from client: {user_claim}",
-            "redirects": f"Total 403 forbidden errors found -> {forbidden_url}",
+            "redirects": f"Total redirects found -> {forbidden_url}" if forbidden_url > 0 else "No redirects could be found! ",
             "source": link_storage,
-            "results": f"Total web results found to claim: [{user_claim}] -> [{total_sources}] level associated -> {keyword_found} ",
+            "results": f"Total web results that came back from inputted claim:{user_claim} -> #{total_sources} ",
             "status": "Analysis Completed",
         }
 
@@ -365,20 +399,50 @@ class URLWATCH:
         scored = sorted(((fuzz.token_set_ratio(claim, s), s) for s in sentences), reverse=True)
    
         for score, s in scored[:max_matches]:
+            
             print(f"{score:.2f}  {s[:80]}")
-            return [s for score, s in scored[:max_matches] if score > 75]
-        return None
+
+        return [s for score, s in scored[:max_matches] if score > 75]
+        
     
     
     # Context extraction function.
     def returned_passage_context(self, trafil_text, claim, context_length=500):
+        # Section off the sentences returned inside the trafil text.
         text_lowercase = trafil_text.lower()
+
+        if text_lowercase:
+            print(f"Text returned {bool(text_lowercase)}")
+
+        # Stick to exact keyword matching for right now - not ideal for matching longer sentenced claims.
         claim_index = text_lowercase.find(claim.lower())
 
         if claim_index != -1:
             return trafil_text[max(0, claim_index - context_length): claim_index + len(claim) + context_length], True
+
         return None, False
     
+
+        # returns the page's own wording of the claim, or None
+    def find_page_claim(self, trafil_text, claim, min_score=0.4):
+        # exact wording is on the page, so no model needed
+        if claim in trafil_text.lower():
+            return claim
+
+        page_sentences = [s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+', trafil_text) if s.strip()]
+
+        if not page_sentences:
+            return None
+
+        # first [] returns corpus id and second [] returns the score that its given compared to the min score 0.4.
+        best_hit = util.semantic_search(
+            semantic_model.encode(claim, convert_to_tensor=True),
+            semantic_model.encode(page_sentences, convert_to_tensor=True),
+            top_k=1,
+        )[0][0]
+
+        # returns the page sentence at index corpus id with the score above or equal to the min score
+        return page_sentences[best_hit["corpus_id"]] if best_hit["score"] >= min_score else None
 
     @staticmethod
     def normalize_url(n):
@@ -398,26 +462,26 @@ class URLWATCH:
 
 
     # Function that relies identifying the structure of the data entering, whether its text or a url.
-    def url_structure(self, url, text):
+    def validate_data(self, text, text_length):
+        print(f"Question length is: {len(text_length)} returned is: {text}")
 
-        if not url or not url.strip():
+
+        #if not url or not url.strip():
+
+           # return {
+               # "error-response": "Error: The URL data does not contain the proper format (e.g http). ",
+                #"status": "Analysis could not be completed because of url.",
+            #}
+
+        if len(text_length) < 2:
 
             return {
-                "error": "No input string provided",
-                "response": "Error: The URL data does not contain the proper format (e.g http). ",
-                "status": "Analysis could not be completed because of url.",
-            }
-
-        if not isinstance(text, str) or not text.strip():
-
-            return {
-                "error": "The input is not valid text",
                 "context": "No context has been gained",
-                "response": "Error: The entry was not valid string type.",
+                "error-response": "Error: The entry was not valid string type or you exceeded the maximum word count.",
                 "status": "Analysis could not be completed because of text."
             }
 
-        return self.analysis(url, text)
+        return self.analysis(text)
 
 
 # The endpoint for watcher2.py that can intake both the text and url data entered.
@@ -426,19 +490,23 @@ class URLWATCH:
 # Def function.
 def main():
 
-    data = request.get_json(silent=True) or {}
+        retrieve_frontend_data = request.get_json(silent=True) or {}
 
-    text_input = data.get("text")
-    print(f"Text input received: {text_input}")
-    url_input = data.get("url")
-    print(f"URL input received: {url_input}")
-
-    watch = URLWATCH()
-
-    watcher_response = watch.url_structure(url_input, text_input)
-
-    return jsonify(watcher_response)
+        text_length = retrieve_frontend_data.get("text").split(" ")
+        text_input =  retrieve_frontend_data.get("text")
+        print(f"Text input received: {text_input}")
 
 
+        # url_input = retrieve_frontend_data.get("url")
+        #print(f"URL input received: {url_input}")
+
+
+
+        watch = URLWATCH()
+
+        watcher_response = watch.validate_data(text_input, text_length=text_length)
+        print(f"Watcher response: {watcher_response}")
+        return jsonify(watcher_response)
+    
 if __name__ == "__main__":
     app.run(debug=True, port=5001)
