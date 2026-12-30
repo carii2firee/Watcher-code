@@ -144,174 +144,92 @@
             async function sendJsonRequest(endpoint, payload) {
 
                 // payload consists of method, headers, and body. -
-                const watcherResp = await fetch(endpoint, {
-                    method: "POST",
+                const watcherResponse = await fetch(endpoint, {
 
+                    body: JSON.stringify(payload),
+                    method: "POST",
                     headers: {
                         "Content-Type": "application/json"
                     },
 
-                    // Before sending the payload, we need to convert it to a JSON string.
-                    body: JSON.stringify(payload)
 
                 });
 
-                if (!watcherResp.ok) {
-                    throw new Error(`Request failed: ${watcherResp.status}`);
+                if (!watcherResponse.ok) {
+                    throw new Error(`Request failed: ${watcherResponse.status}`);
                 }
 
-                return await watcherResp.json();
+                return await watcherResponse.json();
             }
 
 
             // One button handles both inputs
-            document.addEventListener("DOMContentLoaded", async (event) => {
+            document.addEventListener("DOMContentLoaded", () => {
+                
                 const analyzeButton = document.querySelector(".analyze-button");
+                const contextBox = document.querySelector("#context-info");
+                const evalResults = document.querySelector("#eval-results");
 
-                analyzeButton.addEventListener("click", async (event) => { 
+                // Variable that intakes params and builds text content supply.
+                const setText = (data_name, data_payload, fallback_logic) => {
+                    document.getElementById(data_name).textContent = data_payload ?? fallback_logic;
+                };
 
-                    if (!analyzeButton) {
-                        console.error("Analyze button not found.");
-                        return `Analyze button failed to load.`;
-                    } else {
+                analyzeButton.addEventListener("click", async () => {
 
-                        const textInput = document.querySelector("#text-input").value.trim();
-                        const urlInput = document.querySelector("#url-input").value.trim();
+                    const text = document.querySelector("#text-input").value.trim();
 
-                        try {
+                    if (!text) return;
 
-                            // Send both requests concurrently to the backend, keep array so future actions arent a headache
-                            const [urlResponse, textResponse] = await Promise.all([
-                                urlInput
-                                    ? sendJsonRequest("http://127.0.0.1:5001/api/url", {
-                                        text: textInput,
-                                        url: urlInput,
-                                    })
-                                    : Promise.resolve(null),
+                    analyzeButton.disabled = true;
+                    contextBox.replaceChildren();
+                    evalResults.replaceChildren();
 
-                                textInput
-                                    ? sendJsonRequest("http://127.0.0.1:5000/api/text", {
-                                        text: textInput,
-                                    })
-                                    : Promise.resolve(null),
+                    try {
 
-                            ]);
+                        const data = await sendJsonRequest("http://127.0.0.1:5001/api/url", { text });
 
+                        // Closest sentences remove 12/29/2026 due to a mismatch betwen endpoint return and data extraction below.
+                        setText("total-results", data?.results, "No total results found.");
+                        setText("min-year", data?.min_year, "No min year.");
+                        setText("claim", data?.claim, "No claim found.");
+                        setText("redirects", data?.redirects, "No redirect data.");
+                        setText("incapsula-errors", data?.incapsula_errors, "No Incapsula data.");
+                        setText("keyword-found", data?.keyword_found, "No keyword data.");
+                        setText("status", data?.status, "No status.");
 
+                        const sources = Array.isArray(data?.source) ? data.source : null;
+                        console.log(sources)
 
-                            event.preventDefault();
-
-
-                            // Use query selector for these two
-                            const evalResults = document.querySelector("#eval-results");
-                            const totalResults = document.querySelector("#total-results");
-
-                            // USe getElement for each of the paragraph elements inside the html element.
-                            const minYear = document.getElementById("min-year");
-                            const claim = document.getElementById("claim");
-                            const redirects = document.getElementById("redirects");
-                            const forbiddenErrors = document.getElementById("forbidden-errors");
-                            const incapsulaErrors = document.getElementById("incapsula-errors");
-                            const status = document.getElementById("status");
-                            const closestContext = document.getElementById("closest-context")
-
-                            // Append the data inside the text content of each const variable.
-                            closestContext.textContent = urlResponse?.closest_context || "No relevant context could be extracted.";
-                            totalResults.textContent = urlResponse?.results ?? "No total results could be found.";
-                            minYear.textContent = urlResponse?.min_year ?? "No publication year found.";
-                            claim.textContent = urlResponse?.claim || "No claim could be found as input!";
-                            redirects.textContent = urlResponse?.redirects ?? "No redirects were found.";
-                            forbiddenErrors.textContent = urlResponse?.forbidden_errors ?? "No forbidden errors have been found.";
-                            incapsulaErrors.textContent = urlResponse?.incapsula_errors ?? "No Incapsula errors have been found.";
-                            status.textContent = urlResponse?.status ?? "Status was unsuccessful";
-                            
-
-
-                            
-                            
-                            
-                            // Const variables for the context box which is the box that hold the context info.
-                            const contextBox = document.querySelector("#context-info");
-                            const sourceList = urlResponse?.source;
-                           
-
-
-                            //  Make sure the data inside of sourcelist is strictly and array.
-                            if (Array.isArray(sourceList) && sourceList.length > 0) {
-
-                                for (const item of sourceList) {
-
-                                    const closestSentences = document.createElement("p");
-                                    closestSentences.textContent = item.closest_sentences;
-                                    evalResults.textContent = closestSentences.textContent || " Error occured when retrieving closest sentences from the source.";
-
-                                    const entry = document.createElement("li");
-
-                                    if (item.context != null) {
-
-                                        const contextBar = document.createElement("p");
-                                        
-                                        // Append the context to the text content within contextBar
-                                        contextBar.textContent = item.context;
-                                        entry.appendChild(contextBar);
-                                        contextBox.appendChild(entry);
-
-                                    } else {
-
-                                        const noContext = document.createElement("p");
-                                        noContext.textContent = "No context could be found for this source.";
-                                        entry.appendChild(noContext);
-                                        contextBox.appendChild(entry);
-
-                                    }
-
-                                    const sourceLink = document.createElement("a");
-                                    sourceLink.href = item.url;
-                                    sourceLink.textContent = item.url;
-                                    sourceLink.target = "_blank";
-                                    entry.appendChild(sourceLink);
-                                    contextBox.appendChild(entry);
-
-                    
-
-                                    while (contextBox.length >= 4) {
-                                        contextBox.remove(contextBox.firstChild);
-                                    }
-
-                                }
-
-
-
-                            } else {
-                                contextBox.textContent =  "Error the context was not able to be processed";
-                                // Clear the text content display after displaying the error.
-
-                            }
-                          
-                        } catch(error) {
-                            console.log("Error has been found", error);
+                        if (sources.length === 0) {
+                            contextBox.textContent = "The source length returned was none!";
                         }
-                        
-                        
 
-                    // End of the else block for analyzeButton check
+                        for (const item of sources.slice(-3)) { 
+
+                            const closest = document.getElementById("closest-sentences");
+                            closest.textContent = item?.closest_sentences ?? "No closest sentences found for this source! ";
+
+                            const entry = document.createElement("li");
+                            const context = document.createElement("p");
+                            context.textContent = item.context ?? "No context found for this source! ";
+
+                            const link = document.createElement("a");
+                            link.href = item.url;
+                            link.textContent = item.url;
+                            link.target = "_blank";
+
+                            entry.append(context, link);
+                            contextBox.appendChild(entry);
+                        }
+                    } catch (error) {
+                        console.error("Request failed:", error);
+                        setText("status", null, `Request failed: ${error.message}`);
+                    } finally {
+                        analyzeButton.disabled = false;
                     }
-                  
-                // The end of the analyze button click event listener    
                 });
-            
-            // The end of the DOMContentLoaded event listener
             });
-
-
-
-
-
-                   
-
-
-
-
 
 
         </script>
@@ -320,7 +238,6 @@
             Watcher - tired of clicking numerous articles use me to work smarter!
         </h1>
 
-
       
         <h2 class="sub-text">
             Welcome to the claim checker algorithim written by me Shacarion Wrencher!
@@ -328,20 +245,17 @@
 
 
         <h2 class="sub-text">
-            Enter a claim and URL to check how many claims appear that are simmilar on the internet with some evaluation results along with it.
+            Enter a claim and URL to view relevent information stored inside articles relevent to your claim that are on the internet with some evaluation results along with it.
+            Also please make sure your question is around 2-3 word. Thank you!
         </h2>
 
 
 
         <div id="button-toggle">
-            <button>
+            <button >
                 Having a hard time seeing, try Dark Mode.
             </button>
         </div>
-
-
-
-
 
 
         <div id="url-info">
@@ -360,30 +274,31 @@
                 <p id="total-results"></p>
                 <p id="claim"></p>
                 <p id="redirects"></p>
-                <p id="forbidden-errors"></p>
                 <p id="incapsula-errors"></p>
                 <p id="status"></p>
                 <p id="closest-context"></p>
+                <p id="keyword-found"></p>
             </div>
 
         </div>
 
 
         <button class="analyze-button" type="button">
-            Click to track the claim
+            Click to start process!
         </button>
 
 
-
+        <!---
         <div id="url-div">
             <label for="url-input">Input URL here 
                 <input id="url-input" type="url"  name="input" placeholder="e.g https://...">
             </label>
         </div>
+        -->
 
     
         <div id="text-div">
-            <label id="text-label"> Input claim from URL here
+            <label id="text-label"> Input question here
                 <input id="text-input" type="text" placeholder="Misinformation is bad!">
             </label>
         </div>
